@@ -1,0 +1,27 @@
+# Training artifacts (live on HuggingFace, not GitHub)
+checkpoints/
+submissions/
+*.pt
+*.npy
+*.bin
+!val.bin              # the provided eval set, keep it
+
+# Jupyter
+.ipynb_checkpoints/
+**/.ipynb_checkpoints/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# Editors
+.vscode/
+.idea/
+.DS_Store
+
+# Logs
+*.log
+log/
