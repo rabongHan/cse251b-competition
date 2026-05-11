@@ -76,7 +76,7 @@ python train_milestone.py
 # 5. Package and evaluate
 cd ../cse251b-competition
 mkdir -p submissions/baseline_a_lr2x
-cp /workspace/checkpoints/baseline_a_lr2x/model_00799.pt submissions/baseline_a_lr2x/checkpoint.pt
+cp /workspace/cse251b/checkpoints/baseline_a_lr2x/model_00799.pt submissions/baseline_a_lr2x/checkpoint.pt
 cp training/model_template.py submissions/baseline_a_lr2x/model.py
 python evaluate.py --model_dir submissions/baseline_a_lr2x --data val.bin
 ```

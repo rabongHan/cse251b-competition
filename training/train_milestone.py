@@ -220,7 +220,7 @@ class DataLoaderLite:
         assert split in {'train', 'val'}
 
         # get the shard filenames
-        data_root = "/workspace/data/edu_fineweb10B"
+        data_root = "/workspace/cse251b/data/edu_fineweb10B"
         shards = os.listdir(data_root)
         shards = [s for s in shards if split in s]
         shards = sorted(shards)
@@ -371,7 +371,7 @@ optimizer = raw_model.configure_optimizers(weight_decay=0.1, learning_rate=6e-4,
 
 # checkpoint + log dir keyed by RUN_NAME (set per experiment)
 run_name = os.environ.get("RUN_NAME", "default_run")
-log_dir = f"/workspace/checkpoints/{run_name}"
+log_dir = f"/workspace/cse251b/checkpoints/{run_name}"
 os.makedirs(log_dir, exist_ok=True)
 log_file = os.path.join(log_dir, f"log.txt")
 with open(log_file, "w") as f: # open for writing to clear the file
