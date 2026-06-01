@@ -9,6 +9,29 @@ from torch.nn import functional as F
 # from hellaswag import render_example, iterate_examples  # disabled for milestone
 # -----------------------------------------------------------------------------
 
+def precompute_rope_freqs(head_dim, max_seq_len, theta=10000.0):
+    """Precompute cos/sin tables for rotary positional embeddings (RoPE).
+    Returns two tensors of shape (max_seq_len, head_dim/2)."""
+    inv_freq = 1.0 / (theta ** (torch.arange(0, head_dim, 2).float() / head_dim))
+    t = torch.arange(max_seq_len).float()
+    freqs = torch.outer(t, inv_freq)            # (T, head_dim/2)
+    return freqs.cos(), freqs.sin()
+
+
+def apply_rope(x, cos, sin):
+    """Apply RoPE to x of shape (B, n_head, T, head_dim).
+    Pairs adjacent feature dims and rotates them by a position-dependent angle."""
+    T = x.size(-2)
+    cos = cos[:T]                                # (T, head_dim/2)
+    sin = sin[:T]
+    x1 = x[..., 0::2]                            # even features (B, H, T, hd/2)
+    x2 = x[..., 1::2]                            # odd features
+    rotated_even = x1 * cos - x2 * sin
+    rotated_odd  = x1 * sin + x2 * cos
+    out = torch.stack([rotated_even, rotated_odd], dim=-1)   # (B, H, T, hd/2, 2)
+    return out.flatten(-2)                       # back to (B, H, T, head_dim)
+
+
 class CausalSelfAttention(nn.Module):
 
     def __init__(self, config):
@@ -22,6 +45,11 @@ class CausalSelfAttention(nn.Module):
         # regularization
         self.n_head = config.n_head
         self.n_embd = config.n_embd
+        # RoPE: precomputed cos/sin tables (no learnable params)
+        head_dim = config.n_embd // config.n_head
+        cos, sin = precompute_rope_freqs(head_dim, config.block_size)
+        self.register_buffer('rope_cos', cos, persistent=False)
+        self.register_buffer('rope_sin', sin, persistent=False)
 
     def forward(self, x):
         B, T, C = x.size() # batch size, sequence length, embedding dimensionality (n_embd)
@@ -33,6 +61,9 @@ class CausalSelfAttention(nn.Module):
         k = k.view(B, T, self.n_head, C // self.n_head).transpose(1, 2) # (B, nh, T, hs)
         q = q.view(B, T, self.n_head, C // self.n_head).transpose(1, 2) # (B, nh, T, hs)
         v = v.view(B, T, self.n_head, C // self.n_head).transpose(1, 2) # (B, nh, T, hs)
+        # Apply RoPE to query and key (not value) before attention
+        q = apply_rope(q, self.rope_cos, self.rope_sin)
+        k = apply_rope(k, self.rope_cos, self.rope_sin)
         y = F.scaled_dot_product_attention(q, k, v, is_causal=True) # flash attention
         y = y.transpose(1, 2).contiguous().view(B, T, C) # re-assemble all head outputs side by side
         # output projection
@@ -82,9 +113,9 @@ class GPT(nn.Module):
         super().__init__()
         self.config = config
 
+        # No wpe — positional info is injected via RoPE inside each attention layer.
         self.transformer = nn.ModuleDict(dict(
             wte = nn.Embedding(config.vocab_size, config.n_embd),
-            wpe = nn.Embedding(config.block_size, config.n_embd),
             h = nn.ModuleList([Block(config) for _ in range(config.n_layer)]),
             ln_f = nn.LayerNorm(config.n_embd),
         ))
@@ -111,11 +142,8 @@ class GPT(nn.Module):
         # idx is of shape (B, T)
         B, T = idx.size()
         assert T <= self.config.block_size, f"Cannot forward sequence of length {T}, block size is only {self.config.block_size}"
-        # forward the token and posisition embeddings
-        pos = torch.arange(0, T, dtype=torch.long, device=idx.device) # shape (T)
-        pos_emb = self.transformer.wpe(pos) # position embeddings of shape (T, n_embd)
-        tok_emb = self.transformer.wte(idx) # token embeddings of shape (B, T, n_embd)
-        x = tok_emb + pos_emb
+        # forward the token embeddings; positions are injected via RoPE inside attention
+        x = self.transformer.wte(idx) # token embeddings of shape (B, T, n_embd)
         # forward the blocks of the transformer
         for block in self.transformer.h:
             x = block(x)
