@@ -110,5 +110,5 @@ This suggests `build-nanogpt`'s default LR (6e-4) — chosen for 19,073-step tra
 
 - Andrej Karpathy's [nanoGPT](https://github.com/karpathy/nanoGPT) and [build-nanogpt](https://github.com/karpathy/build-nanogpt), which the training code derives from.
 - The [modded-nanogpt](https://github.com/KellerJordan/modded-nanogpt) speedrun community for techniques planned in the final phase.
-- Prof. [name] and the CSE 251B Spring 2026 staff for the competition setup.
+- Prof. Rose Yu and the CSE 251B Spring 2026 staff for the competition setup.
 - Claude (Anthropic) was used as a general-purpose assist tool for infrastructure setup, environment debugging, and report editing; all training code, experiment design, and analysis are my own.
